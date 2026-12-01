@@ -2,6 +2,7 @@
 - 需要先阅读这个资料：[多元逻辑回归](./多元Logistic回归分析，单药or多药or联合用药适用.md)，本教程建立在掌握逻辑回归方法的基础上
 - [详细版视频教程](https://www.bilibili.com/video/BV1uWsN6bEft/)
 - [精简版视频教程](https://www.bilibili.com/video/BV1am4p6XEbr/)
+- [增加加拿大CVARD数据库作为外部验证](https://www.bilibili.com/video/BV1Nc1XzpEMP/)
 如果本文的公式未在您的浏览器成功渲染，[请点这里](./多元Logistic回归+机器学习预测.gitee.md)
 
 ## 1. Elastic Net Logistic 与普通 Logistic Regression 的区别
