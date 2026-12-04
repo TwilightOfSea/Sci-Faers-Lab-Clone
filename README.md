@@ -249,6 +249,6 @@
 
 国内访问：[Gitee 主站](https://gitee.com/Twilight-of-sea/sci-faers-lab) · 备用镜像：[GitHub](https://github.com/TwilightOfSea/Sci-Faers-Lab-Clone) · 视频教程：[平台实操演示](https://www.bilibili.com/video/BV1AHeozNEXt/)
 
-[English README](README_en.md) · README 最后更新：2026-11-24
+[English README](README_en.md) · README 最后更新：2026-12-04
 
 </div>
