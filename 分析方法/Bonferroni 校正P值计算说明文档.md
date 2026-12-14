@@ -2,7 +2,7 @@
 
 ## 一、文档概述
 
-本文档针对基于四格表（a、b、c、d）计算 `pvalue`、`chisq_stat`、`test_used`、`Bonferron_P_value` 四列指标的 Python 脚本进行详细说明，明确各指标的计算逻辑、统计学意义，以及与 ROR（报告比值比）方法的核心区别，适用于药物不良反应（ADR）信号检测的比例失衡分析场景。
+本文档针对基于四格表（a、b、c、d）计算 `pvalue`、`chisq_stat`、`test_used`、`Bonferron_P_value` 等指标的 Python 脚本进行详细说明，明确各指标的计算逻辑、展示格式、统计学意义，以及与 ROR（报告比值比）方法的核心区别，适用于药物不良反应（ADR）信号检测的比例失衡分析场景。
 
 ## 二、四格表基础定义
 
@@ -23,7 +23,7 @@
 卡方统计量用于衡量“暴露组 ADR 发生率（a/n1）”与“非暴露组 ADR 发生率（c/n2）”的差异程度，计算方式随检验方法不同而区分：
 
 - **Pearson 卡方**（期望频数≥5 且 N≥40）：  
-  \(\chi^2 = \frac{N(ad - bc)^2}{n1 \cdot n2 \cdot m1 \cdot m2}\)（脚本通过 `chi2_contingency` 函数自动计算）
+  \(\chi^2 = \frac{N(ad - bc)^2}{n1 \cdot n2 \cdot m1 \cdot m2}\)（脚本通过 `chi2_contingency` 函数自动计算，并显式设置 `correction=False`，避免 2×2 表默认启用 Yates 连续性校正）
 
 - **连续性校正卡方**（1≤期望频数 < 5 且 N≥40）：  
   \(\chi^2_c = \frac{N(|ad - bc| - N/2)^2}{n1 \cdot n2 \cdot m1 \cdot m2}\)（脚本手动计算校正项）
@@ -63,7 +63,7 @@
 
 - **Fisher 精确检验**：直接计算所有 “|ad - bc|≥当前值” 的四格表组合概率之和（`fisher_exact` 函数）
 - **连续性校正卡方**：\(p = 1 - \text{chi2.cdf}(\chi^2_c, df=1)\)（脚本用 `chi2.sf` 简化计算）
-- **Pearson 卡方**：由 `chi2_contingency` 函数直接返回
+- **Pearson 卡方**：由 `chi2_contingency(..., correction=False)` 直接返回
 
 #### 3.3.2 统计学意义
 
@@ -81,6 +81,19 @@ P 值越小，拒绝原假设的证据越充分（通常 P<0.05 认为具有统�
 #### 3.4.2 统计学意义
 
 校正后 P 值 < 0.05，说明在控制总体假阳性率的前提下，药物与 ADR 的关联仍具有统计学显著性。
+
+### 3.5 P 值展示格式
+
+脚本保留 `pvalue` 和 `Bonferron_P_value` 的数值结果，便于排序和后续计算；同时新增 `pvalue_display` 和 `Bonferron_P_value_display` 两列，用于论文表格展示。
+
+| 原始数值 | 展示结果 |
+|----------|----------|
+| P < 0.01 | `<0.01` |
+| 0.01 ≤ P < 0.05 | `<0.05` |
+| P ≥ 0.05 且 P ≠ 1 | 保留四位小数，例如 `0.1421` |
+| P = 1 | `NS` |
+
+`NS` 是 Not Significant 的英文缩写，表示无统计学意义。Bonferroni P 值经过 `min(p × k, 1)` 封顶，因此校正后经常得到 1，对应展示为 `NS`。
 
 ## 四、P 值计算的核心依据
 
@@ -115,10 +128,12 @@ P 值的计算始终围绕“原假设（药物与 ADR 无关联）”展开，�
 
 最终 Excel 文件包含原始 a、b、c、d 列及新增的：
 
-- `pvalue`
+- `pvalue`（原始 P 值数值列）
 - `chisq_stat`（Fisher 时为 NaN）
 - `test_used`
-- `Bonferron_P_value`（≤1，越小越显著）
+- `Bonferron_P_value`（校正 P 值数值列，≤1）
+- `pvalue_display`（原始 P 值展示列）
+- `Bonferron_P_value_display`（校正 P 值展示列）
 
 可直接用于药物 ADR 信号的筛选与验证。
 
@@ -128,28 +143,35 @@ import pandas as pd
 from scipy.stats import chi2_contingency, fisher_exact, chi2
 import numpy as np
 
-# ===================== 1. 导入数据=====================
+# 将P值转换为论文表格常用的展示格式
+def format_p_value(p_value):
+    if pd.isna(p_value):
+        return "NA"
+    if p_value == 1.0:
+        return "NS"  # Not Significant：无统计学意义
+    if p_value < 0.01:
+        return "<0.01"
+    if p_value < 0.05:
+        return "<0.05"
+    return f"{p_value:.4f}"
+
+# ===================== 1. 导入数据（请替换为你的数据路径） =====================
 def plot(data_path, output_path):
     df = pd.read_excel(data_path)
     # 确保a/b/c/d列为数值型
     df[['a', 'b', 'c', 'd']] = df[['a', 'b', 'c', 'd']].astype(float)
 
-    # ===================== 2. 初始化新增列 =====================
-    df['pvalue'] = np.nan
-    df['chisq_stat'] = np.nan
-    df['test_used'] = ""
-    df['Bonferron_P_value'] = np.nan
+    # ===================== 2. 定义多重检验次数k（需根据实际场景修改） =====================
+    k = len(df)
 
-    # ===================== 3. 定义多重检验次数k（需根据实际场景修改） =====================
-    k = len(df) 
+    p_values = []
+    chisq_values = []
+    test_types = []
 
-    # ===================== 4. 逐行计算各指标 =====================
-    for idx, row in df.iterrows():
-        a = row['a']
-        b = row['b']
-        c = row['c']
-        d = row['d']
-        
+    # ===================== 3. 逐行计算各指标 =====================
+    for a, b, c, d in df[['a', 'b', 'c', 'd']].itertuples(
+        index=False, name=None
+    ):
         # 构建四格表矩阵
         contingency_table = [[a, b], [c, d]]
         n1 = a + b  # 暴露组总数
@@ -187,28 +209,29 @@ def plot(data_path, output_path):
                 test_type = "Continuity-corrected Chi-square Test"
             else:
                 # Pearson卡方检验（使用scipy内置函数）
-                chisq_val, p_val, dof, exp = chi2_contingency(contingency_table)
+                chisq_val, p_val, dof, exp = chi2_contingency(
+                    contingency_table, correction=False
+                )
                 test_type = "Pearson Chi-square Test"
         
-        # -------------------- 4.2 Bonferroni校正 --------------------
-        bonferroni_p = min(p_val * k, 1.0)
-        
-        # -------------------- 4.3 填充到DataFrame --------------------
-        df.loc[idx, 'pvalue'] = p_val
-        df.loc[idx, 'chisq_stat'] = chisq_val
-        df.loc[idx, 'test_used'] = test_type
-        df.loc[idx, 'Bonferron_P_value'] = bonferroni_p
-        
-        df.to_excel(output_path.replace(".png", ".xlsx"), index=False)
-        
-        # -------------------- 跳过检查 --------------------
-        import matplotlib.pyplot as plt
-        x = [1, 2, 3, 4, 5]
-        plt.plot(x)
-        plt.show()
-        
-        
-        
+        p_values.append(p_val)
+        chisq_values.append(chisq_val)
+        test_types.append(test_type)
 
+    # ===================== 4. 统一写入结果（只导出一次） =====================
+    df['pvalue'] = p_values
+    df['chisq_stat'] = chisq_values
+    df['test_used'] = test_types
+    df['Bonferron_P_value'] = np.minimum(
+        np.asarray(p_values) * k, 1.0
+    )
+    df['pvalue_display'] = df['pvalue'].map(format_p_value)
+    df['Bonferron_P_value_display'] = df['Bonferron_P_value'].map(
+        format_p_value
+    )
+
+    excel_path = str(output_path).replace(".png", ".xlsx")
+    df.to_excel(excel_path, index=False)
+    return df
 
 ````
