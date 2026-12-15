@@ -216,7 +216,7 @@
 </details>
 
 <details>
-<summary><b>方法学Method部分怎么写</b></summary>
+<summary><b>方法学Method部分怎么写？FAERS清洗、去重、标准化规则和描述</b></summary>
 
 平台主要使用 Mysql、Python 完成数据清洗、去重、标准化过程。软件版本和 Methods 具体写法见[数据库范围和方法说明](./数据库范围和方法说明.md)
 </details>
@@ -249,6 +249,6 @@
 
 国内访问：[Gitee 主站](https://gitee.com/Twilight-of-sea/sci-faers-lab) · 备用镜像：[GitHub](https://github.com/TwilightOfSea/Sci-Faers-Lab-Clone) · 视频教程：[平台实操演示](https://www.bilibili.com/video/BV1AHeozNEXt/)
 
-[English README](README_en.md) · README 最后更新：2026-12-04
+[English README](README_en.md) · README 最后更新：2026-12-15
 
 </div>
